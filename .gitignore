@@ -24,9 +24,8 @@ dist-ssr
 *.sw?
 
 data.json
+
 # Electron build artifacts
-/dist/
-/node_modules/
 
 out/
 /portable-build/

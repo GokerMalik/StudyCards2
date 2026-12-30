@@ -11,7 +11,7 @@ different purposes.
 | Branch | Purpose | What belongs here |
 | --- | --- | --- |
 | `main` | Development and local Windows executable | Shared source, Electron shell, tests and build configuration |
-| `gh-pages` | Online version served by GitHub Pages | Built static site with `index.html` at the branch root and bundled files under `assets/` |
+| `gh-pages` | Versioned copy of the website build | Generated `index.html` at the branch root, bundled files under `assets/` and branch-specific documentation |
 
 If it is unclear whether a request concerns `main`, `gh-pages`, or both,
 confirm the intended scope with the maintainer before switching branches,
@@ -24,13 +24,38 @@ Generated bundles are replaced on the next release.
 - **Windows** — Run `npm run portable` on `main`. It rebuilds the interface
   and packages the unsigned x64 executable at `portable-build/StudyCards2.exe`.
   Distribute the executable alone. Study data lives separately.
-- **Online** — Run `npm run build` on `main` and check the result with
-  `npm run preview`. When publishing, copy the contents of `dist/` to the
-  root of `gh-pages`. Keep the generated HTML and its hashed assets together.
-  Preserve Vite's relative base (`./`) so assets load from both the GitHub
-  Pages project path and Electron's local files.
+- **Online** — Preview locally with `npm run build` followed by
+  `npm run preview`. Preserve Vite's relative base (`./`) so assets load
+  from both the GitHub Pages project path and Electron's local files.
 
-Building the executable or committing to `main` does not update the live site.
+### Manual website deployment
+
+Push the intended source changes to `main`. On GitHub, choose **Actions →
+Deploy Website → Run workflow**, select `main` and start the run. The
+[deployment workflow](.github/workflows/deploy-website.yml) uses
+`workflow_dispatch` only. Pushing to `main` and running `npm run portable`
+leave the live site unchanged.
+
+**Keep `dist/` ignored on `main`.** The local computer and GitHub Actions
+each build their own copy from source. Deployment works even if the local
+`dist/` folder is absent. Unpushed source changes stay local.
+
+1. A GitHub-hosted runner checks out `main`, sets up Node.js 22, runs
+   `npm ci` and executes `node --test tests/answersMatch.test.js`. If tests
+   pass, `npm run build` creates a fresh `dist/` on the runner.
+2. The runner checks out `gh-pages` into `website/`. It synchronizes the
+   **contents** of `dist/` to that branch's root. When files change, it
+   commits and pushes them with the source commit ID in the message.
+   The sync uses `rsync --delete`, so files absent from the build are
+   removed unless excluded. The exclusions protect `.git`, `AGENTS.md`,
+   `.gitignore`, `.gitattributes`, `CNAME`, `.nojekyll` and `.github`.
+3. The runner uploads the same `dist/` as a Pages artifact. The separate
+   `deploy` job publishes that artifact, even if the branch needed no
+   changes. Set **Settings → Pages → Build and deployment → Source** to
+   **GitHub Actions** for this workflow.
+
+Verify the `deploy` job and the live site after a release. The branch
+can already contain the new build if the subsequent deployment fails.
 
 ## Data and persistence
 
