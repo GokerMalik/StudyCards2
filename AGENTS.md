@@ -7,9 +7,10 @@ Check `git status --short --branch` before editing.
 - `main` contains the shared application source, tests, build configuration
   and Electron shell. Build both the online app and the portable Windows
   executable there.
-- `gh-pages` serves the online app. Its root contains the generated
-  `index.html`, bundled files under `assets/` and public files such as
-  `vite.svg`. This guide stays on the deployment branch.
+- `gh-pages` keeps a versioned copy of the website build. Its root contains
+  the generated `index.html`, bundled files under `assets/` and public files
+  such as `vite.svg`. GitHub Pages publishes a separate artifact from the
+  same build.
 
 If it is unclear whether a request concerns `main`, `gh-pages`, or both,
 confirm the intended scope with the maintainer before switching branches,
@@ -26,21 +27,39 @@ switch to `main` after safeguarding any pending changes.
 
 ## Publish an online release
 
-1. On `main`, run `npm ci` to install dependencies, then `npm run build`.
-   Inspect the production build with `npm run preview`. Keep Vite's
-   `base: './'` so assets resolve under the GitHub Pages project path.
-2. Copy the **contents** of the fresh `dist/` directory into the root of
-   `gh-pages`. Deploy the HTML and hashed assets from the same build.
-   Keep `AGENTS.md`, `.gitignore`, `.gitattributes` and any Pages configuration
-   intact. Avoid mirroring `dist/` over the entire checkout.
-3. Review `git status --short` and the staged diff. Verify that every local
-   asset referenced by `index.html` exists with matching filename case.
-   Exclude study data, dependencies and desktop build artifacts.
-4. When publishing is authorized, commit the release files and push
-   `gh-pages`. Record the source commit from `main` in the release commit
-   message so the deployed build can be traced back to its source.
+The [Deploy Website workflow](https://github.com/GokerMalik/StudyCards2/blob/main/.github/workflows/deploy-website.yml)
+runs manually. Pushing to either branch or running `npm run portable`
+leaves the live site unchanged.
+
+1. Confirm the intended source changes are on GitHub's `main` branch.
+   The workflow explicitly checks out `main`. Local edits stay local.
+2. Check that **Settings → Pages → Build and deployment → Source** is
+   set to **GitHub Actions**.
+3. When authorized to publish, open [Actions → Deploy Website](https://github.com/GokerMalik/StudyCards2/actions/workflows/deploy-website.yml),
+   choose **Run workflow**, select `main` and start the run.
+
+### How the workflow updates this branch
+
+The GitHub runner uses Node.js 22, runs `npm ci` and executes
+`node --test tests/answersMatch.test.js`. After the tests pass,
+`npm run build` generates a fresh `dist/` on the runner. Keep `dist/`
+ignored on `main`. No local build or manual file transfer is needed.
+
+The runner checks out `gh-pages` into `website/` and copies the contents
+of `dist/` to its root. If files change, it pushes a commit that records
+the source commit ID from `main`.
+
+**The sync uses `rsync --delete`.** Files absent from the build are
+removed unless excluded. The workflow preserves `.git`, `AGENTS.md`,
+`.gitignore`, `.gitattributes`, `CNAME`, `.nojekyll` and `.github`.
+Keep the [user-facing README on main](https://github.com/GokerMalik/StudyCards2/blob/main/README.md).
+A separate README here would be removed on the next sync.
 
 ## Verify the deployed site
+
+Check both the `build` and `deploy` jobs. The runner uploads `dist/` as
+the Pages artifact even when the branch needs no new commit. Conversely,
+the branch can update before a deployment fails.
 
 Open [StudyCards2](https://gokermalik.github.io/StudyCards2/) after deployment.
 Check that scripts and styles load under `/StudyCards2/` without errors.
