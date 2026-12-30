@@ -13,6 +13,10 @@ different purposes.
 | `main` | Development and local Windows executable | Shared source, Electron shell, tests and build configuration |
 | `gh-pages` | Online version served by GitHub Pages | Built static site with `index.html` at the branch root and bundled files under `assets/` |
 
+If it is unclear whether a request concerns `main`, `gh-pages`, or both,
+confirm the intended scope with the maintainer before switching branches,
+editing files, or publishing.
+
 Make application changes on `main`, including fixes for the online version.
 If the checkout is on `gh-pages`, locate the source checkout before editing.
 Generated bundles are replaced on the next release.
