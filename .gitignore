@@ -34,6 +34,8 @@ out/
 /release/
 /tmp/
 
+portable-build/
+
 # OS-specific
 .DS_Store
 Thumbs.db
