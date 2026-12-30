@@ -223,6 +223,12 @@ the app can compare with the card's accepted answers. This would let
 learners practise writing Chinese characters, Cyrillic letters used in
 Russian, Arabic script and Greek letters without switching keyboards.
 
+### Deck-specific lecture notes
+
+Let learners keep lecture notes with each deck so they can review the
+material alongside the cards it covers. Implementation details are open
+for discussion.
+
 ## Development and verification
 
 Install dependencies with `npm ci`. Run `npm run dev` for the browser.
