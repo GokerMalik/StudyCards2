@@ -8,6 +8,7 @@ import CardContent from '@mui/material/CardContent';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import VirtualKeyboard from './VirtualKeyboard';
+import { answersMatch } from './answersMatch.js';
 import Divider from '@mui/material/Divider';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import ReplayIcon from '@mui/icons-material/Replay';
@@ -225,19 +226,20 @@ export default function StudySession({ deckId, collectionId, onSessionComplete }
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!currentCard || awaitingContinue) return;
+    const correct = answersMatch(input, getExpectedAnswer(currentCard, currentDirection));
     // Update session stats for this card
     setSessionStats(prev => {
       const updated = {
         ...prev,
         [currentCard.id]: {
           total: (prev[currentCard.id]?.total || 0) + 1,
-          correct: (prev[currentCard.id]?.correct || 0) + (checkAnswer(input, currentCard, currentDirection) ? 1 : 0)
+          correct: (prev[currentCard.id]?.correct || 0) + (correct ? 1 : 0)
         }
       };
       sessionStatsRef.current = updated;
       return updated;
     });
-    if (checkAnswer(input, currentCard, currentDirection)) {
+    if (correct) {
       setFeedback('Correct!');
       setAnswered([...answered, { cardId: current.cardId, direction: currentDirection }]);
       const newQueue = queue.slice(1);
@@ -286,15 +288,6 @@ export default function StudySession({ deckId, collectionId, onSessionComplete }
       if (inputRef.current) inputRef.current.focus();
     }, 0);
   };
-
-  function checkAnswer(input, card, direction) {
-    if (!card) return false;
-    if (direction === 'front_to_back') {
-      return input.trim().toLowerCase() === card.back.trim().toLowerCase();
-    } else {
-      return input.trim().toLowerCase() === card.front.trim().toLowerCase();
-    }
-  }
 
   function getExpectedAnswer(card, direction) {
     if (!card) return '';
