@@ -1,0 +1,235 @@
+# StudyCards2
+
+StudyCards2 is a flashcard app for language learning. The Windows executable
+and online version share a React interface built with Material UI and Vite.
+
+## Branches and releases
+
+Check `git status --short --branch` before editing. The two branches serve
+different purposes.
+
+| Branch | Purpose | What belongs here |
+| --- | --- | --- |
+| `main` | Development and local Windows executable | Shared source, Electron shell, tests and build configuration |
+| `gh-pages` | Online version served by GitHub Pages | Built static site with `index.html` at the branch root and bundled files under `assets/` |
+
+Make application changes on `main`, including fixes for the online version.
+If the checkout is on `gh-pages`, locate the source checkout before editing.
+Generated bundles are replaced on the next release.
+
+- **Windows** — Run `npm run portable` on `main`. It rebuilds the interface
+  and packages the unsigned x64 executable at `portable-build/StudyCards2.exe`.
+  Distribute the executable alone. Study data lives separately.
+- **Online** — Run `npm run build` on `main` and check the result with
+  `npm run preview`. When publishing, copy the contents of `dist/` to the
+  root of `gh-pages`. Keep the generated HTML and its hashed assets together.
+  Preserve Vite's relative base (`./`) so assets load from both the GitHub
+  Pages project path and Electron's local files.
+
+Building the executable or committing to `main` does not update the live site.
+
+## Data and persistence
+
+- `src/models.ts` defines the data format. Categories group decks. Decks and
+  workouts (called collections in code and JSON) reference cards by ID.
+- Use `src/cardManager.ts` for changes to card membership. Cloning into
+  another deck links the same card, so edits and study history are shared.
+  Delete a card only when no deck or collection references it.
+- Keep shared storage operations in `src/storage.ts`. The browser uses
+  `localStorage`. Electron uses JSON files through `window.electronAPI`.
+  The two stores do not sync automatically. Preserve compatibility with
+  older files that lack collections or optional score fields.
+- `main.cjs` handles file access and native dialogs. `preload.cjs` exposes
+  the bridge to the renderer. Keep context isolation enabled and Node
+  integration disabled. Electron starts with `data.json` in its user data
+  directory. Loading a file or using Save As changes the active file for
+  that run. Use disposable copies when testing file operations.
+
+## Study behavior
+
+- `src/StudySession.jsx` runs both deck and workout sessions. A deck can
+  ask for the front, the back, or either side. In either-side mode, choose
+  one direction per card when building the shuffled queue.
+- A correct answer removes the item from the queue. An incorrect answer
+  pauses input for feedback. Continue requeues the same card and direction.
+  Pass requeues it without recording an attempt. A session finishes when
+  the queue is empty.
+
+## Alternative answers
+
+Each card keeps one main entry per side so the learner sees a consistent
+prompt. The required `front` and `back` strings remain unchanged.
+`src/models.ts` adds optional `frontAlternatives` and `backAlternatives`
+arrays of strings. Treat missing arrays as empty so older cards work
+without migration.
+
+`CardForm` in `src/CardFields.jsx` handles both creation and editing.
+Enter one alternative per line so commas can appear inside an answer.
+`alternativesFor` trims entries, skips blanks and removes duplicates
+using the same matching rules as grading. The main entry takes precedence,
+then the first spelling entered. Deck and workout lists show alternatives
+under **Also accepted**.
+
+| Study direction | Prompt | Accepted answers |
+| --- | --- | --- |
+| Front to back | `front` | `back` and any `backAlternatives` |
+| Back to front | `back` | `front` and any `frontAlternatives` |
+
+### Grading and feedback
+
+`gradeAnswer` in `src/answersMatch.js` checks for a match before ranking
+feedback. Every accepted answer earns full credit for the same card.
+Matching ignores surrounding whitespace, case and an optional final
+sentence period. Accents, internal spacing and other punctuation matter.
+
+**Similarity only selects feedback after a miss.** Compare the normalized
+input with each normalized candidate using Damerau–Levenshtein distance.
+An adjacent letter swap counts as one edit. Dividing by the longer
+length makes scores comparable across answers of different lengths.
+
+```text
+similarity = 1 − distance / max(input length, candidate length)
+```
+
+Use the highest similarity of at least 60%. Ties favor the main answer,
+then the earliest alternative. Fall back to the main answer if no candidate
+qualifies, the input is blank, or the estimated comparison work exceeds
+250,000 matrix cells across candidates. This limit never skips a match.
+
+`feedbackParts` highlights affected words in the selected answer while
+preserving its original spelling and punctuation. If an alternative wins,
+show the main answer underneath to reinforce the primary wording.
+
+For example, if the front is **Beautiful** with **Pretty** as an alternative,
+a back-to-front question accepts either. Typing **Prety** counts as one
+miss. Feedback shows **Pretty** as the closest answer (83% similarity)
+and **Beautiful** as the main answer. The learner presses Continue and
+answers again when the card returns.
+
+## Card statistics and weighted scoring
+
+`src/StudySession.jsx` counts submissions by card ID and saves them when
+the session finishes. **Seen** (`totalAnswered`) counts every submitted
+answer, including retries. **Correct** (`correctAnswered`) counts successful
+submissions. Both directions and all decks and workouts share these totals.
+
+### How time changes the weight
+
+`src/scoreUtils.ts` measures `d` in local calendar days from `lastSeen` to
+session completion, falling back to `lastCorrect` if `lastSeen` is absent.
+A missing, invalid or future date gives zero elapsed days. The **Day**
+label shows `d + 1`, capped at `99+`. Time changes the weight of the next
+review. The stored score stays constant between reviews.
+
+| Outcome | Time-based weight | Same-day weight |
+| --- | --- | --- |
+| Correct | `min(d + 1, 10)` | 1 |
+| Incorrect | `min(0.7 × (d + 1), 10)` | 0.7 |
+
+Only one submission per card gets the time-based weight in a session.
+If any answer was correct, one correct answer gets that weight, even
+when earlier attempts were wrong. All misses then count as 0.7 each,
+and any additional correct answers count as 1 each. If every submission
+was wrong, one miss gets the time-based weight and the rest count as
+0.7 each. Normal sessions require a correct answer to clear each card.
+
+Add all submission weights to `totalAttemptWeight`. Add only correct
+weights to `totalReward`. A miss increases the denominator without
+subtracting reward. Set `lastSeen` for attempted cards and `lastCorrect`
+for successfully answered cards using the session completion timestamp.
+
+### Reading the score
+
+```text
+baseWeight = max(10 − correctAnswered, 0)
+score = totalReward / (totalAttemptWeight + baseWeight)
+```
+
+The base weight keeps a single early success from earning a perfect
+score. Each correct answer reduces it by one until it reaches zero.
+**Total Weight** displays accumulated attempt weight plus the remaining
+base weight. **Score** displays the ratio rounded to two decimal places.
+Unseen cards display `n/a` and have an internal score of zero.
+
+For example, a new card answered correctly once earns 1 reward and
+1 attempt weight. Its score is `1 / (1 + 9) = 0.10`. Three calendar days
+later, the learner misses once and then answers correctly. The correct
+answer earns 4 and the miss adds 0.7 to attempt weight. The card now
+shows **Seen 3**, **Correct 2**, **Total Weight 5.70 + 8** and **Score
+0.36** (`5 / 13.7`). Its raw accuracy is 2 out of 3.
+
+When creating a workout, `src/App.jsx` considers previously studied
+cards from the selected decks. If more than 20 qualify, it takes the
+20 lowest unrounded scores, breaking ties randomly. The workout stores
+the selected IDs, so later score changes do not change its membership.
+
+For older records, each missing weighted total independently defaults
+to `totalAnswered × 1`, including `totalReward`. Resetting statistics in
+`src/DeckEdit.jsx` clears both counts, both weighted totals and both dates.
+
+## Future targets
+
+These features are planned for future work. The grading and input behavior
+described above remains in effect.
+
+### Session-specific answer tolerance
+
+Let learners choose how strictly the app grades answers for each study
+session. The choice would apply to main answers and alternatives across
+all decks in that session, leaving the stored card text unchanged.
+
+The following levels are cumulative examples, subject to further discussion.
+
+| Level | Differences the session would accept |
+| --- | --- |
+| 1 | Whitespace only |
+| 2 | Level 1 plus capitalization |
+| 3 | Level 2 plus punctuation and accents on Latin letters |
+| 4 | Level 3 plus minor typos |
+
+#### Recommended approach for grading and feedback
+
+1. Apply the session's normalization rules to both the submission and
+   every candidate on the answer side. Keep the original text for display.
+   At levels 1–3, accept any exact match after normalization.
+2. At level 4, check exact matches first, then allow a small number of
+   edits based on each candidate's normalized length. A single substitution
+   can change a short word entirely, as in **cat** and **car**.
+3. If no candidate passes, rank the main answer and alternatives using
+   the **normalized Damerau–Levenshtein similarity** described above.
+   Use the same session normalization for ranking and highlighting so
+   feedback never marks a difference the session allows. Keep the 60%
+   threshold for selecting feedback separate from the grading rules.
+
+One starting point for level 4 is one edit per five characters, capped at
+two edits. These limits are illustrative and open for discussion.
+
+| Normalized candidate length | Maximum edits | Example |
+| --- | --- | --- |
+| 1–4 characters | 0 | `car` for `cat` stays incorrect |
+| 5–9 characters | 1 | `Cofefe` for `Coffee` counts as one adjacent swap |
+| 10 or more characters | 2 | `restarant` for `restaurant` falls within the allowance |
+
+For example, if **Coffee** is an alternative to **Café**, typing **Cofefe**
+at level 3 would be a miss. **Coffee** would lead the feedback at about
+83% similarity. At level 4, the proposed one-edit allowance would accept
+the same submission for full credit.
+
+### Handwriting and character recognition
+
+Add a graphical writing area where learners can draw characters as answers.
+Use OCR-style handwriting recognition to turn the strokes into text that
+the app can compare with the card's accepted answers. This would let
+learners practise writing Chinese characters, Cyrillic letters used in
+Russian, Arabic script and Greek letters without switching keyboards.
+
+## Development and verification
+
+Install dependencies with `npm ci`. Run `npm run dev` for the browser.
+For desktop development, keep Vite running on port 5173 and start
+`npm run electron:dev` in a second Windows terminal.
+
+- Run `node --test tests/answersMatch.test.js` for matching and feedback tests.
+- Use `npm run lint` and `npm run build` to check source changes.
+- For shared behavior changes, check both browser and Electron. Exercise
+  deck and workout sessions, then reload to verify saved data.

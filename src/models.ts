@@ -19,6 +19,8 @@ export type Card = {
   id: string;
   front: string;
   back: string;
+  frontAlternatives?: string[];
+  backAlternatives?: string[];
   totalAnswered: number;
   correctAnswered: number;
   lastCorrect?: string; // ISO date string or undefined

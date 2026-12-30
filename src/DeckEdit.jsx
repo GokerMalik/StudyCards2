@@ -18,8 +18,7 @@ import Divider from '@mui/material/Divider';
 import MenuItem from '@mui/material/MenuItem';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
-import SaveIcon from '@mui/icons-material/Save';
-import CancelIcon from '@mui/icons-material/Cancel';
+import { CardForm, CardSide } from './CardFields';
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 import UndoIcon from '@mui/icons-material/Undo';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
@@ -56,11 +55,7 @@ export default function DeckEdit({ deckId }) {
   const [name, setName] = useState('');
   const [studyMode, setStudyMode] = useState('ask_backside');
   const [categoryId, setCategoryId] = useState('');
-  const [newFront, setNewFront] = useState('');
-  const [newBack, setNewBack] = useState('');
   const [editingCardId, setEditingCardId] = useState(null);
-  const [editingFront, setEditingFront] = useState('');
-  const [editingBack, setEditingBack] = useState('');
   const [movingCardId, setMovingCardId] = useState(null);
   const [moveTargetDeck, setMoveTargetDeck] = useState('');
   const [cloningCardId, setCloningCardId] = useState(null);
@@ -113,13 +108,10 @@ export default function DeckEdit({ deckId }) {
   }, [deck, allCards]);
 
   // Add new card
-  const handleAddCard = async (e) => {
-    e.preventDefault();
-    if (!newFront.trim() || !newBack.trim()) return;
+  const handleAddCard = async (fields) => {
     const newCard = {
       id: 'card_' + Date.now(),
-      front: newFront.trim(),
-      back: newBack.trim(),
+      ...fields,
       totalAnswered: 0,
       correctAnswered: 0,
       totalReward: 0,
@@ -129,8 +121,6 @@ export default function DeckEdit({ deckId }) {
     setAllCards(updatedCards);
     setAllDecks(updatedDecks);
     setDeck(updatedDecks.find(d => d.id === deck.id) || null);
-    setNewFront('');
-    setNewBack('');
   };
 
   // Delete card
@@ -151,27 +141,10 @@ export default function DeckEdit({ deckId }) {
     setConfirmDeleteId(null);
   };
 
-  // Start editing card
-  const handleEditCard = (card) => {
-    setEditingCardId(card.id);
-    setEditingFront(card.front);
-    setEditingBack(card.back);
-  };
-
-  // Save edited card
-  const handleSaveEdit = async (cardId) => {
-    const updatedCards = await updateCard(cardId, { front: editingFront, back: editingBack });
+  const handleSaveEdit = async (cardId, fields) => {
+    const updatedCards = await updateCard(cardId, fields);
     setAllCards(updatedCards);
     setEditingCardId(null);
-    setEditingFront('');
-    setEditingBack('');
-  };
-
-  // Cancel editing
-  const handleCancelEdit = () => {
-    setEditingCardId(null);
-    setEditingFront('');
-    setEditingBack('');
   };
 
   // Start moving card
@@ -288,22 +261,11 @@ export default function DeckEdit({ deckId }) {
                 {cards.map(card => (
                   <ListItem key={card.id} divider sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
                     {editingCardId === card.id ? (
-                      <>
-                        <TextField
-                          value={editingFront}
-                          onChange={e => setEditingFront(e.target.value)}
-                          size="small"
-                          sx={{ mr: 1, minWidth: 100 }}
-                        />
-                        <TextField
-                          value={editingBack}
-                          onChange={e => setEditingBack(e.target.value)}
-                          size="small"
-                          sx={{ mr: 1, minWidth: 100 }}
-                        />
-                        <Button onClick={() => handleSaveEdit(card.id)} color="success" size="small" startIcon={<SaveIcon />}>Save</Button>
-                        <Button onClick={handleCancelEdit} color="inherit" size="small" startIcon={<CancelIcon />}>Cancel</Button>
-                      </>
+                      <CardForm
+                        card={card}
+                        onSave={fields => handleSaveEdit(card.id, fields)}
+                        onCancel={() => setEditingCardId(null)}
+                      />
                     ) : movingCardId === card.id ? (
                       <DeckTargetPicker
                         value={moveTargetDeck}
@@ -329,12 +291,8 @@ export default function DeckEdit({ deckId }) {
                     ) : (
                       <>
                         <Box sx={{ minWidth: 200, maxWidth: 400, flex: '0 1 400px' }}>
-                          <Typography component="div" sx={{ fontWeight: 500 }}>
-                            Front: {card.front}
-                          </Typography>
-                          <Typography component="div" sx={{ fontWeight: 500 }}>
-                            Back: {card.back}
-                          </Typography>
+                          <CardSide card={card} side="front" />
+                          <CardSide card={card} side="back" />
                         </Box>
                         <Box sx={{ ml: 1, minWidth: 240, display: 'flex', flexDirection: 'column' }}>
                           <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
@@ -344,7 +302,7 @@ export default function DeckEdit({ deckId }) {
                             Total Weight: {getCardAttemptWeightLabel(card)}, Score: {getCardScoreLabel(card)}
                           </Typography>
                         </Box>
-                        <Button onClick={() => handleEditCard(card)} color="primary" size="small" startIcon={<EditIcon />} sx={{ ml: 1 }} />
+                        <Button aria-label="Edit card" onClick={() => setEditingCardId(card.id)} color="primary" size="small" startIcon={<EditIcon />} sx={{ ml: 1 }} />
                         <Button onClick={() => handleResetStats(card.id)} color="warning" size="small" startIcon={<UndoIcon />} sx={{ ml: 1 }} />
                         <Button onClick={() => handleDeleteCard(card.id)} color="error" size="small" startIcon={<DeleteIcon />} sx={{ ml: 1 }} />
       <Dialog open={!!confirmDeleteId} onClose={cancelDelete}>
@@ -366,25 +324,7 @@ export default function DeckEdit({ deckId }) {
               </List>
             </Box>
           )}
-          <Box mt={3} component="form" onSubmit={handleAddCard} display="flex" gap={1} flexWrap="wrap" alignItems="center">
-            <TextField
-              placeholder="Front"
-              value={newFront}
-              onChange={e => setNewFront(e.target.value)}
-              size="small"
-              sx={{ minWidth: 120 }}
-            />
-            <TextField
-              placeholder="Back"
-              value={newBack}
-              onChange={e => setNewBack(e.target.value)}
-              size="small"
-              sx={{ minWidth: 120 }}
-            />
-            <Button type="submit" variant="contained" disabled={!newFront.trim() || !newBack.trim()}>
-              Add Card
-            </Button>
-          </Box>
+          <CardForm onSave={handleAddCard} />
         </CardContent>
       </Card>
     </Box>

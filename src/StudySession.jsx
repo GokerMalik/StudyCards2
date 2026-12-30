@@ -8,7 +8,7 @@ import CardContent from '@mui/material/CardContent';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import VirtualKeyboard from './VirtualKeyboard';
-import { answersMatch, feedbackParts } from './answersMatch.js';
+import { gradeAnswer, feedbackParts } from './answersMatch.js';
 import Divider from '@mui/material/Divider';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import ReplayIcon from '@mui/icons-material/Replay';
@@ -27,7 +27,6 @@ export default function StudySession({ deckId, collectionId, onSessionComplete }
   const [queue, setQueue] = useState([]); // Now: [{cardId, direction}]
   const [answered, setAnswered] = useState([]); // Now: [{cardId, direction}]
   const [input, setInput] = useState('');
-  const [cursorPos, setCursorPos] = useState(0);
   const [feedback, setFeedback] = useState('');
   const [completed, setCompleted] = useState(false);
   const [awaitingContinue, setAwaitingContinue] = useState(false);
@@ -226,8 +225,7 @@ export default function StudySession({ deckId, collectionId, onSessionComplete }
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!currentCard || awaitingContinue) return;
-    const expected = getExpectedAnswer(currentCard, currentDirection);
-    const correct = answersMatch(input, expected);
+    const { correct, main, expected } = gradeAnswer(input, currentCard, currentDirection);
     // Update session stats for this card
     setSessionStats(prev => {
       const updated = {
@@ -254,9 +252,16 @@ export default function StudySession({ deckId, collectionId, onSessionComplete }
       }, 0);
     } else {
       setFeedback(
-        <>Try again! Card will reappear. Correct answer: &quot;{feedbackParts(input, expected).map(
-          ({ text, bold }, index) => bold ? <strong key={index}>{text}</strong> : text
-        )}&quot;</>
+        <>
+          Incorrect. This card will reappear.<br />
+          {expected === main ? 'Correct answer: ' : 'Closest answer: '}
+          <span style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+            {feedbackParts(input, expected).map(
+              ({ text, bold }, index) => bold ? <strong key={index}>{text}</strong> : text
+            )}
+          </span>
+          {expected !== main && <><br />Main answer: {main}</>}
+        </>
       );
       setAwaitingContinue(true);
       setLastWrongCardId(current);
@@ -292,11 +297,6 @@ export default function StudySession({ deckId, collectionId, onSessionComplete }
       if (inputRef.current) inputRef.current.focus();
     }, 0);
   };
-
-  function getExpectedAnswer(card, direction) {
-    if (!card) return '';
-    return direction === 'front_to_back' ? card.back : card.front;
-  }
 
   if (completed) {
     return (
@@ -338,7 +338,6 @@ export default function StudySession({ deckId, collectionId, onSessionComplete }
               inputRef={inputRef}
               value={input}
               onChange={e => setInput(e.target.value)}
-              onSelect={e => setCursorPos(e.target.selectionStart)}
               autoFocus
               disabled={awaitingContinue}
               size="small"

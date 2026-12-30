@@ -7,6 +7,78 @@ export function answersMatch(input, expected) {
   return normalizeAnswer(input) === normalizeAnswer(expected);
 }
 
+export function alternativesFor(card, side) {
+  const values = card[side + 'Alternatives'];
+  if (!Array.isArray(values)) return [];
+  const seen = new Set([normalizeAnswer(card[side])]);
+  const alternatives = [];
+  for (const value of values) {
+    if (typeof value !== 'string') continue;
+    const key = normalizeAnswer(value);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    alternatives.push(value.trim());
+  }
+  return alternatives;
+}
+
+// Normalized Damerau-Levenshtein similarity. Adjacent swaps cost one edit.
+function similarity(a, b) {
+  const size = a.length + b.length;
+  const rows = Array.from({ length: a.length + 2 }, () => new Uint32Array(b.length + 2));
+  for (let i = 0; i <= a.length; i++) {
+    rows[i + 1][0] = size;
+    rows[i + 1][1] = i;
+  }
+  for (let j = 0; j <= b.length; j++) {
+    rows[0][j + 1] = size;
+    rows[1][j + 1] = j;
+  }
+  const lastRow = new Map();
+  for (let i = 1; i <= a.length; i++) {
+    let lastColumn = 0;
+    for (let j = 1; j <= b.length; j++) {
+      const previousRow = lastRow.get(b[j - 1]) ?? 0;
+      const previousColumn = lastColumn;
+      const equal = a[i - 1] === b[j - 1];
+      if (equal) lastColumn = j;
+      rows[i + 1][j + 1] = Math.min(
+        rows[i][j] + (equal ? 0 : 1),
+        rows[i + 1][j] + 1,
+        rows[i][j + 1] + 1,
+        rows[previousRow][previousColumn] + (i - previousRow - 1) + 1 + (j - previousColumn - 1),
+      );
+    }
+    lastRow.set(a[i - 1], i);
+  }
+  return 1 - rows[a.length + 1][b.length + 1] / Math.max(a.length, b.length);
+}
+
+export function gradeAnswer(input, card, direction) {
+  const side = direction === 'front_to_back' ? 'back' : 'front';
+  const main = card[side];
+  const candidates = [main, ...alternativesFor(card, side)];
+  if (candidates.some(answer => answersMatch(input, answer))) return { correct: true };
+
+  // Limit feedback work for large pastes. Exact matches above are never capped.
+  const typed = normalizeAnswer(input);
+  const cells = candidates.reduce((sum, text) => sum + text.length * typed.length, 0);
+  let expected = main;
+  if (typed && candidates.length > 1 && cells <= 250000) {
+    let best = 0;
+    const letters = Array.from(typed);
+    for (const answer of candidates) {
+      const score = similarity(letters, Array.from(normalizeAnswer(answer)));
+      // Strict improvement preserves the main answer, then entry order, on ties.
+      if (score >= 0.6 && score > best) {
+        expected = answer;
+        best = score;
+      }
+    }
+  }
+  return { correct: false, main, expected };
+}
+
 // Keep the original spelling, spacing and punctuation for display.
 export function feedbackParts(input, expected) {
   const tokens = text => text.match(/\S+|\s+/gu) ?? [];

@@ -1,6 +1,48 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { answersMatch, feedbackParts } from '../src/answersMatch.js';
+import { alternativesFor, answersMatch, feedbackParts, gradeAnswer } from '../src/answersMatch.js';
+
+const legacy = { front: 'Beautiful', back: 'Güzel' };
+const card = { ...legacy, frontAlternatives: ['Pretty', 'Lovely'], backAlternatives: ['Hoş'] };
+
+test('old cards with only front and back still grade in either direction', () => {
+  assert.deepEqual(alternativesFor(legacy, 'front'), []);
+  assert.ok(gradeAnswer(' güzel. ', legacy, 'front_to_back').correct);
+  assert.ok(gradeAnswer('Beautiful', legacy, 'back_to_front').correct);
+  assert.deepEqual(gradeAnswer('Pretty', legacy, 'back_to_front'),
+    { correct: false, main: 'Beautiful', expected: 'Beautiful' });
+});
+
+test('all answers on the requested side use the existing matching rules', () => {
+  for (const answer of ['Beautiful', ' PRETTY. ', 'Lovely']) {
+    assert.ok(gradeAnswer(answer, card, 'back_to_front').correct);
+    assert.ok(!gradeAnswer(answer, card, 'front_to_back').correct);
+  }
+  assert.ok(gradeAnswer('hoş', card, 'front_to_back').correct);
+  assert.ok(!gradeAnswer('hos', card, 'front_to_back').correct);
+  assert.ok(!gradeAnswer('Hoş', card, 'back_to_front').correct);
+});
+
+test('blank and duplicate alternatives are dropped without splitting punctuation', () => {
+  const values = [' beautiful. ', '', '  Pretty ', 'pretty.', 'Yes, really!', null];
+  assert.deepEqual(alternativesFor({ ...legacy, frontAlternatives: values }, 'front'),
+    ['Pretty', 'Yes, really!']);
+});
+
+test('close misses affect feedback only, with the main answer retained', () => {
+  assert.deepEqual(gradeAnswer('Prety', card, 'back_to_front'),
+    { correct: false, expected: 'Pretty', main: 'Beautiful' });
+  const short = { front: 'word', back: 'other', backAlternatives: ['cat'] };
+  assert.equal(gradeAnswer('cta', short, 'front_to_back').expected, 'cat');
+  assert.equal(gradeAnswer('cabinet', short, 'front_to_back').expected, 'other');
+  assert.equal(gradeAnswer('', short, 'front_to_back').expected, 'other');
+});
+
+test('similarity ties prefer the main answer and then entry order', () => {
+  const words = { back: 'bat', backAlternatives: ['cat', 'sat'] };
+  assert.equal(gradeAnswer('hat', words, 'front_to_back').expected, 'bat');
+  assert.equal(gradeAnswer('hat', { ...words, back: 'dog' }, 'front_to_back').expected, 'cat');
+});
 
 test('feedback preserves the exact answer and bolds only affected words', () => {
   for (const [input, expected, marked] of [

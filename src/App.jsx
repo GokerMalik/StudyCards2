@@ -1,4 +1,5 @@
 import CategoryList from './CategoryList';
+import { CardSide } from './CardFields';
 import DeckList from './DeckList';
 import React, { useState, useEffect } from 'react';
 import './App.css'
@@ -252,8 +253,8 @@ function App() {
           <List>
             {cards.map(card => (
               <ListItem key={card.id}>
-                <Box sx={{ minWidth: 100, fontWeight: 500 }} component="span">Front: {card.front}</Box>
-                <Box sx={{ minWidth: 100, fontWeight: 500, ml: 2 }} component="span">Back: {card.back}</Box>
+                <Box sx={{ minWidth: 100 }}><CardSide card={card} side="front" /></Box>
+                <Box sx={{ minWidth: 100, ml: 2 }}><CardSide card={card} side="back" /></Box>
                 <Box sx={{ ml: 2, minWidth: 160, display: 'flex', flexDirection: 'column' }}>
                   <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
                     Seen: {card.totalAnswered}, Correct: {card.correctAnswered}, Day: {getCardDayLabel(card)}
