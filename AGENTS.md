@@ -11,8 +11,12 @@ Check `git status --short --branch` before editing.
   `index.html`, bundled files under `assets/` and public files such as
   `vite.svg`. This guide stays on the deployment branch.
 
-For architecture, study behavior, scoring, data compatibility and planned
-features, consult [AGENTS.md on main](https://github.com/GokerMalik/StudyCards2/blob/main/AGENTS.md).
+If it is unclear whether a request concerns `main`, `gh-pages`, or both,
+confirm the intended scope with the maintainer before switching branches,
+editing files, or publishing.
+
+For project scripts, architecture, study behavior, scoring, data compatibility
+and planned features, consult [AGENTS.md on main](https://github.com/GokerMalik/StudyCards2/blob/main/AGENTS.md).
 Read the local copy from this branch with `git show main:AGENTS.md`.
 
 Make application changes on `main`, including browser-only fixes. Hand edits
