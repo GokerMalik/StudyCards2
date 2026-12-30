@@ -27,6 +27,7 @@ data.json
 # Electron build artifacts
 /dist/
 /node_modules/
+/portable-build/
 
 out/
 /make/
