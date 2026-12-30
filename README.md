@@ -1,3 +1,9 @@
+# Portable Windows build
+
+Run `npm run portable` from the project root to rebuild the frontend and create
+`portable-build/StudyCards2.exe`. Copy just this unsigned Windows x64 executable.
+Open your study data separately each time you launch the app.
+
 # License & Attribution
 
 This project is licensed under the MIT License — see the LICENSE file for details.

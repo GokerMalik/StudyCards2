@@ -29,6 +29,7 @@ data.json
 /node_modules/
 
 out/
+/portable-build/
 /make/
 /release/
 /tmp/

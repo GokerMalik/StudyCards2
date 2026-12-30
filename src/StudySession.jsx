@@ -8,7 +8,7 @@ import CardContent from '@mui/material/CardContent';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import VirtualKeyboard from './VirtualKeyboard';
-import { answersMatch } from './answersMatch.js';
+import { answersMatch, feedbackParts } from './answersMatch.js';
 import Divider from '@mui/material/Divider';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import ReplayIcon from '@mui/icons-material/Replay';
@@ -226,7 +226,8 @@ export default function StudySession({ deckId, collectionId, onSessionComplete }
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!currentCard || awaitingContinue) return;
-    const correct = answersMatch(input, getExpectedAnswer(currentCard, currentDirection));
+    const expected = getExpectedAnswer(currentCard, currentDirection);
+    const correct = answersMatch(input, expected);
     // Update session stats for this card
     setSessionStats(prev => {
       const updated = {
@@ -240,7 +241,6 @@ export default function StudySession({ deckId, collectionId, onSessionComplete }
       return updated;
     });
     if (correct) {
-      setFeedback('Correct!');
       setAnswered([...answered, { cardId: current.cardId, direction: currentDirection }]);
       const newQueue = queue.slice(1);
       if (newQueue.length === 0) {
@@ -253,7 +253,11 @@ export default function StudySession({ deckId, collectionId, onSessionComplete }
         if (inputRef.current) inputRef.current.focus();
       }, 0);
     } else {
-      setFeedback(`Try again! Card will reappear. Correct answer: "${getExpectedAnswer(currentCard, currentDirection)}"`);
+      setFeedback(
+        <>Try again! Card will reappear. Correct answer: &quot;{feedbackParts(input, expected).map(
+          ({ text, bold }, index) => bold ? <strong key={index}>{text}</strong> : text
+        )}&quot;</>
+      );
       setAwaitingContinue(true);
       setLastWrongCardId(current);
     }
@@ -366,7 +370,7 @@ export default function StudySession({ deckId, collectionId, onSessionComplete }
           />
           {feedback && (
             <Box mt={1} mb={1}>
-              <Typography color={feedback.startsWith('Correct!') ? 'success.main' : 'error.main'}>
+              <Typography color="error.main">
                 {feedback}
               </Typography>
             </Box>

@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "portable": "npm run build && electron-builder --config scripts/portable.json --win portable --x64 --publish never",
     "lint": "eslint .",
     "preview": "vite preview",
     "electron:dev": "set NODE_ENV=development && electron .",

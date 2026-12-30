@@ -1,0 +1,10 @@
+{
+  "directories": {
+    "output": "portable-build"
+  },
+  "artifactName": "StudyCards2.exe",
+  "files": ["dist/**/*", "main.cjs", "preload.cjs"],
+  "win": {
+    "signAndEditExecutable": false
+  }
+}
