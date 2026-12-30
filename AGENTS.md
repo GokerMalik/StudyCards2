@@ -229,13 +229,56 @@ Let learners keep lecture notes with each deck so they can review the
 material alongside the cards it covers. Implementation details are open
 for discussion.
 
-## Development and verification
+## Project scripts and verification
 
-Install dependencies with `npm ci`. Run `npm run dev` for the browser.
-For desktop development, keep Vite running on port 5173 and start
-`npm run electron:dev` in a second Windows terminal.
+Run commands from the repository root on `main`. Install the locked
+dependencies with `npm ci`. Run `npm run` to list the scripts in `package.json`.
 
-- Run `node --test tests/answersMatch.test.js` for matching and feedback tests.
-- Use `npm run lint` and `npm run build` to check source changes.
+### Browser and desktop development
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start Vite for browser development. Electron expects `http://localhost:5173`, so check the port Vite reports. |
+| `npm run build` | Build the shared React interface into `dist/`. |
+| `npm run preview` | Serve the existing `dist/` locally. Rebuild first to include recent changes. |
+| `npm run electron:dev` | Start Electron directly in a second Windows terminal while Vite is running. |
+| `npm start` | Launch Electron through Electron Forge. Start Vite separately for live changes. |
+| `npm run electron:start` | Intended to open the existing production build on Windows. See the caveat below. |
+
+In development, `main.cjs` falls back to `dist/index.html` if the Vite
+server cannot be reached. A stale build can therefore hide source changes.
+
+On Windows, the space before `&&` in `electron:start` leaves a trailing
+space in `NODE_ENV`. The exact comparison with `production` fails, so a
+running Vite server can take precedence. To test the built interface
+directly from PowerShell, run `npm run build` and then use the following
+command. The environment change stays inside the child process.
+
+```powershell
+cmd.exe /d /c 'set NODE_ENV=production&& node_modules\.bin\electron.cmd .'
+```
+
+### Desktop packaging
+
+- **Portable Windows release** — `npm run portable` runs `npm run build`
+  and then electron-builder with `scripts/portable.json`. The configuration
+  includes `dist/**/*`, `main.cjs` and `preload.cjs`. The script targets
+  Windows x64, disables publishing and produces `portable-build/StudyCards2.exe`.
+- **Packaged app** — `npm run package` automatically runs `prepackage`
+  to rebuild with Vite, then Electron Forge creates an app under `out/`.
+- **Installers and archives** — `npm run make` automatically runs `premake`
+  to rebuild with Vite, then Forge creates platform-specific artifacts
+  under `out/make/`. Configured makers cover Squirrel for Windows, ZIP
+  for macOS and DEB/RPM for Linux.
+
+The installed Forge loader uses the inline `config.forge` object in
+`package.json` before looking for `forge.config.js`. Changes to the
+standalone file alone have no effect with the current configuration.
+
+### Checks
+
+- Run `npm run lint` for ESLint and `npm run build` for the production build.
+- Run `node --test tests/answersMatch.test.js` for matching and feedback
+  tests. There is no `npm test` script.
 - For shared behavior changes, check both browser and Electron. Exercise
   deck and workout sessions, then reload to verify saved data.
