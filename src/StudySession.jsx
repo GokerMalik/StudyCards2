@@ -225,7 +225,7 @@ export default function StudySession({ deckId, collectionId, onSessionComplete }
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!currentCard || awaitingContinue) return;
-    const { correct, main, expected } = gradeAnswer(input, currentCard, currentDirection);
+    const { correct, expected, parts } = gradeAnswer(input, currentCard, currentDirection);
     // Update session stats for this card
     setSessionStats(prev => {
       const updated = {
@@ -254,13 +254,12 @@ export default function StudySession({ deckId, collectionId, onSessionComplete }
       setFeedback(
         <>
           Incorrect. This card will reappear.<br />
-          {expected === main ? 'Correct answer: ' : 'Closest answer: '}
+          Correct answer:{' '}
           <span style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-            {feedbackParts(input, expected).map(
+            {(parts ?? feedbackParts(input, expected)).map(
               ({ text, bold }, index) => bold ? <strong key={index}>{text}</strong> : text
             )}
           </span>
-          {expected !== main && <><br />Main answer: {main}</>}
         </>
       );
       setAwaitingContinue(true);

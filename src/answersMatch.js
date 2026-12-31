@@ -1,3 +1,5 @@
+import { expandAlternative, preferredParts } from './answerExpressions.js';
+
 function normalizeAnswer(text) {
   // Only a sentence-ending period after a word, closing bracket or quote is optional.
   return text.trim().toLowerCase().replace(/([\p{L}\p{M}\p{N}\p{Pe}\p{Pf}'"])\.$/u, '$1');
@@ -20,6 +22,26 @@ export function alternativesFor(card, side) {
     alternatives.push(value.trim());
   }
   return alternatives;
+}
+
+export function analyzeAlternatives(card, side) {
+  const lines = alternativesFor(card, side);
+  const variants = [];
+  const errors = [];
+  const seen = new Set([normalizeAnswer(card[side])]);
+  for (const line of lines) {
+    try {
+      for (const variant of expandAlternative(line)) {
+        const key = normalizeAnswer(variant.text);
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        variants.push(variant);
+      }
+    } catch (error) {
+      errors.push(`“${line.slice(0, 40)}” — ${error.message}`);
+    }
+  }
+  return { lines, variants, errors };
 }
 
 // Normalized Damerau-Levenshtein similarity. Adjacent swaps cost one edit.
@@ -56,19 +78,19 @@ function similarity(a, b) {
 
 export function gradeAnswer(input, card, direction) {
   const side = direction === 'front_to_back' ? 'back' : 'front';
-  const main = card[side];
-  const candidates = [main, ...alternativesFor(card, side)];
-  if (candidates.some(answer => answersMatch(input, answer))) return { correct: true };
+  const main = { text: card[side] };
+  const candidates = [main, ...analyzeAlternatives(card, side).variants];
+  if (candidates.some(answer => answersMatch(input, answer.text))) return { correct: true };
 
   // Limit feedback work for large pastes. Exact matches above are never capped.
   const typed = normalizeAnswer(input);
-  const cells = candidates.reduce((sum, text) => sum + text.length * typed.length, 0);
+  const cells = candidates.reduce((sum, answer) => sum + answer.text.length * typed.length, 0);
   let expected = main;
   if (typed && candidates.length > 1 && cells <= 250000) {
     let best = 0;
     const letters = Array.from(typed);
     for (const answer of candidates) {
-      const score = similarity(letters, Array.from(normalizeAnswer(answer)));
+      const score = similarity(letters, Array.from(normalizeAnswer(answer.text)));
       // Strict improvement preserves the main answer, then entry order, on ties.
       if (score >= 0.6 && score > best) {
         expected = answer;
@@ -76,7 +98,11 @@ export function gradeAnswer(input, card, direction) {
       }
     }
   }
-  return { correct: false, main, expected };
+  if (expected.preferred && expected.preferred !== expected.text) {
+    const parts = preferredParts(feedbackParts(input, expected.text), expected);
+    return { correct: false, expected: expected.preferred, parts };
+  }
+  return { correct: false, expected: expected.text };
 }
 
 // Keep the original spelling, spacing and punctuation for display.

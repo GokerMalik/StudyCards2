@@ -8,8 +8,10 @@ one prompt, and build short workouts from cards you find difficult.
 
 ## Study your first deck
 
-1. Choose or create a category, then add a deck. Open the deck editor
-   with the pencil button.
+Select **Instructions** on the home screen for a guide you can use offline.
+
+1. Choose or create a category, then add a deck. Select its name to open
+   the deck editor.
 2. Enter the **Front** and **Back** of a card. If several answers are
    valid, expand **Alternative answers** and enter one per line on the
    corresponding side. Select **Add Card**.
@@ -24,9 +26,42 @@ work without conversion.
 
 Matching ignores capitalization, surrounding spaces and an optional final
 period. Accents and internal spacing matter. If you type **Prety**, the app
-can highlight **Pretty** and show **Beautiful** alongside it. The miss still
+shows “Correct answer: **Pretty**” as the closest match. The miss still
 counts. Select **Continue** to put the card back in the queue, or use
 **Pass** before submitting to revisit a card without recording an attempt.
+
+### Write several answers on one line
+
+Start an **alternative** with `=` to use an expression. Keep the main
+front and back as plain text so questions always read naturally.
+Ordinary lines can sit alongside expressions in the same field.
+
+```text
+=colo[u]r
+=I (want|would like) to go home.
+=I [(really|truly)] like it.
+```
+
+- Square brackets make text optional. The first line accepts **colour**
+  and **color**.
+- Parentheses with a vertical bar offer a choice. The second line accepts
+  **I want to go home** and **I would like to go home**.
+- Combine the two for an optional choice. The third line accepts **I like it**,
+  **I really like it** and **I truly like it**.
+
+Open **Preview front answers** or **Preview back answers** to see all
+distinct answers, including the main entry. Put your preferred wording
+first. When an expression is the closest match, feedback includes optional
+text and uses the first choice.
+
+For example, `=I [really] (love|like) this book.` accepts **I like this book**.
+If you type **I lik this book**, the correction reads “I really **love**
+this book.” Only the mistaken word is highlighted.
+
+Use `\=` at the start of a line for a literal equals sign. Inside an
+expression, escape special characters with a backslash, as in `=see \[A\]`.
+The editor flags incomplete rules and expressions with more than 256
+combinations. Split large rules into separate lines.
 
 ## Scores and workouts
 

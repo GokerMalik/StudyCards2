@@ -96,13 +96,37 @@ without migration.
 Enter one alternative per line so commas can appear inside an answer.
 `alternativesFor` trims entries, skips blanks and removes duplicates
 using the same matching rules as grading. The main entry takes precedence,
-then the first spelling entered. Deck and workout lists show alternatives
-under **Also accepted**.
+then the first spelling entered. Deck and workout lists label plain entries
+**Also accepted** and expressions **Answer rules**.
 
 | Study direction | Prompt | Accepted answers |
 | --- | --- | --- |
 | Front to back | `front` | `back` and any `backAlternatives` |
 | Back to front | `back` | `front` and any `frontAlternatives` |
+
+### Alternative expressions
+
+Only a leading `=` on an alternative line enables expressions. Store the
+original trimmed lines in the existing arrays. Keep main entries literal.
+Use `\=` to start a literal alternative with an equals sign. Review any
+older alternatives beginning with `=` because the prefix now has meaning.
+
+- `[text]` makes a word, phrase or word fragment optional, as in `=colo[u]r`.
+- `(first|second)` requires one choice. Choices can contain multiple words.
+- `[(first|second)]` allows either choice or omission. This is the only
+  supported nesting. Escape brackets, parentheses, pipes and backslashes
+  with a backslash inside an expression.
+
+`src/answerExpressions.js` parses the groups and expands their combinations.
+Clean up spacing at omissions without relaxing spacing in submitted answers.
+Limit each line to 256 combinations and 65,536 units of estimated work
+(source length times combinations). Reject oversized or malformed rules
+in the editor and skip invalid lines during grading of imported cards.
+
+Use `analyzeAlternatives` in `src/answersMatch.js` for both the live preview
+and grading. Exclude empty expansions and normalized duplicates, preserving
+the main entry and then line order. Preview the main entry plus the remaining
+variants. Never save the expanded list over the authored rules.
 
 ### Grading and feedback
 
@@ -125,14 +149,21 @@ then the earliest alternative. Fall back to the main answer if no candidate
 qualifies, the input is blank, or the estimated comparison work exceeds
 250,000 matrix cells across candidates. This limit never skips a match.
 
-`feedbackParts` highlights affected words in the selected answer while
-preserving its original spelling and punctuation. If an alternative wins,
-show the main answer underneath to reinforce the primary wording.
+For plain answers, `feedbackParts` highlights affected words while preserving
+the selected answer's spelling and punctuation. For expressions, rank every
+expansion but display the preferred sentence with all optionals included
+and the first choice in every group. Compare the input with the closest
+expansion first. Then use `preferredParts` to transfer the error highlights
+to the preferred wording. Show a single **Correct answer** line.
+
+For `=I [really] (love|like) this book.`, the submission `I lik this book.`
+is closest to `I like this book.`. Show “I really **love** this book.”
+The omission of “really” is valid, so leave that word unmarked.
 
 For example, if the front is **Beautiful** with **Pretty** as an alternative,
 a back-to-front question accepts either. Typing **Prety** counts as one
-miss. Feedback shows **Pretty** as the closest answer (83% similarity)
-and **Beautiful** as the main answer. The learner presses Continue and
+miss. At 83% similarity, **Pretty** is the closest match, so feedback
+reads “Correct answer: Pretty”. The learner presses Continue and
 answers again when the card returns.
 
 ## Card statistics and weighted scoring

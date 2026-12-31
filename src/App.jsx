@@ -15,6 +15,7 @@ import FolderIcon from '@mui/icons-material/Folder';
 import MenuBookIcon from '@mui/icons-material/MenuBook';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import HamburgerMenu from './HamburgerMenu';
+import Instructions from './Instructions';
 import { removeCollection } from './cardManager';
 import FitnessCenterIcon from '@mui/icons-material/FitnessCenter';
 import AddIcon from '@mui/icons-material/Add';
@@ -276,12 +277,14 @@ function App() {
     setAllCards(await loadCards());
   };
 
+  const isHome = !selectedCategory && !selectedDeck && !deckToEdit && !selectedCollection && !viewCollection;
   return (
     <Box className="App" sx={{ minHeight: '100vh', bgcolor: 'background.default', color: 'text.primary' }}>
       <Box sx={{ p: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
           <HamburgerMenu />
-          <Typography variant="h4" gutterBottom>Study Cards</Typography>
+          <Typography variant="h4">Study Cards</Typography>
+          {isHome && <Instructions />}
         </Box>
         <Box sx={{ mt: 1, bgcolor: 'background.paper', borderRadius: 2, px: 2, py: 1, boxShadow: 1, display: 'inline-block' }}>
           <Breadcrumbs separator={<ChevronRightIcon fontSize="small" />} aria-label="breadcrumb" sx={{ mb: 0 }}>
@@ -291,7 +294,7 @@ function App() {
       </Box>
       {viewCollection ? (
         renderCollectionView()
-      ) : !selectedCategory && !selectedDeck && !deckToEdit && !selectedCollection && !viewCollection ? (
+      ) : isHome ? (
         <Box sx={{ maxWidth: 1200, mx: 'auto' }}>
           <CategoryList onSelectCategory={setSelectedCategory} />
           <Divider sx={{ my: 4 }} />

@@ -3,7 +3,7 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { alternativesFor } from './answersMatch.js';
+import { alternativesFor, analyzeAlternatives } from './answersMatch.js';
 
 export function CardSide({ card, side }) {
   const extra = alternativesFor(card, side);
@@ -12,7 +12,7 @@ export function CardSide({ card, side }) {
       {side === 'front' ? 'Front' : 'Back'}: {card[side]}
       {extra.length > 0 && (
         <Typography component="div" variant="caption" color="text.secondary">
-          Also accepted: {extra.join(' · ')}
+          {extra.some(line => line.startsWith('=')) ? 'Answer rules' : 'Also accepted'}: {extra.join(' · ')}
         </Typography>
       )}
     </Box>
@@ -32,17 +32,17 @@ export function CardForm({ card, onSave, onCancel }) {
     backAlternatives: card ? alternativesFor(card, 'back').join('\n') : '',
   }));
   const [saving, setSaving] = useState(false);
-  const valid = draft.front.trim() && draft.back.trim();
+  const front = analyzeAlternatives({ ...draft, frontAlternatives: draft.frontAlternatives.split('\n') }, 'front');
+  const back = analyzeAlternatives({ ...draft, backAlternatives: draft.backAlternatives.split('\n') }, 'back');
+  const valid = draft.front.trim() && draft.back.trim() && !front.errors.length && !back.errors.length;
 
   async function submit(event) {
     event.preventDefault();
     if (!valid || saving) return;
-    const fields = { front: draft.front.trim(), back: draft.back.trim() };
-    for (const side of ['front', 'back']) {
-      const key = side + 'Alternatives';
-      fields[key] = draft[key].split('\n');
-      fields[key] = alternativesFor(fields, side);
-    }
+    const fields = {
+      front: draft.front.trim(), back: draft.back.trim(),
+      frontAlternatives: front.lines, backAlternatives: back.lines,
+    };
     setSaving(true);
     try {
       await onSave(fields);
@@ -52,18 +52,41 @@ export function CardForm({ card, onSave, onCancel }) {
     }
   }
 
-  function field(name, label, multiline = false) {
+  function field(name, label, analysis) {
+    const multiline = Boolean(analysis);
     return (
       <TextField
         label={label}
         placeholder={multiline ? 'One answer per line' : label}
         size="small"
         multiline={multiline}
+        error={Boolean(analysis?.errors.length)}
+        helperText={analysis?.errors[0]}
+        fullWidth
         minRows={multiline ? 2 : undefined}
         value={draft[name]}
         onChange={event => setDraft({ ...draft, [name]: event.target.value })}
         disabled={saving}
       />
+    );
+  }
+
+  function alternatives(side, label, analysis) {
+    return (
+      <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+        {field(side + 'Alternatives', label + ' alternatives', analysis)}
+        {analysis.lines.some(line => line.startsWith('=')) && !analysis.errors.length && (
+          <Box component="details" sx={{ mt: 1 }}>
+            <Box component="summary" sx={{ cursor: 'pointer', color: 'primary.main' }}>
+              Preview {label.toLowerCase()} answers ({analysis.variants.length + Number(Boolean(draft[side].trim()))})
+            </Box>
+            <Box component="ul" sx={{ pl: 3, my: 1, maxHeight: 200, overflowY: 'auto', whiteSpace: 'pre-wrap' }}>
+              {draft[side].trim() && <li>{draft[side].trim()} (main)</li>}
+              {analysis.variants.map(({ text }) => <li key={text}>{text}</li>)}
+            </Box>
+          </Box>
+        )}
+      </Box>
     );
   }
 
@@ -76,12 +99,13 @@ export function CardForm({ card, onSave, onCancel }) {
           Alternative answers
         </Box>
         <Typography variant="body2" color="text.secondary" sx={{ my: 1.5 }}>
-          Enter one alternative per line. Questions use the main entry. Alternatives count
-          only when answering on that side.
+          Enter one answer per line. Questions use the main entry. Start a line with
+          {' '}<code>=</code> for optional text or choices, e.g. <code>=I [really] (love|like) this book.</code>
+          {' '}Feedback includes optional text and uses the first choice.
         </Typography>
         <Box sx={columns}>
-          {field('frontAlternatives', 'Front alternatives', true)}
-          {field('backAlternatives', 'Back alternatives', true)}
+          {alternatives('front', 'Front', front)}
+          {alternatives('back', 'Back', back)}
         </Box>
       </Box>
       <Button type="submit" variant="contained" disabled={!valid || saving}>
